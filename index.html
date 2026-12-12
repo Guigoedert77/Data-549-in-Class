@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cabin Voice — Airline Tweet Sentiment</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, premium airline lounge — the original Cabin Voice "liquid glass" app, now pure HTML
+   IDEA: a glass sheet floating over an executive office with a chrome airplane model
+   PICTURE: the live verdict (word + confidence ring) is the hero of the Score view
+   COLOUR and TYPE: warm dark glass, one orange accent #F26B2A, coral/grey/mint for the 3 classes; Inter
+   LAYOUT: floating nav pill at left, header + view switch, stats strip, glass panels in 2 columns */
+:root{--ink:#fff;--muted:rgba(255,255,255,.80);--faint:rgba(255,255,255,.62);--rim:rgba(255,255,255,.40);--rim2:rgba(255,255,255,.30);
+  --accent:#F26B2A;--neg:#FF6B5E;--neu:#C9CED8;--pos:#5BD6A0;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:20px}
+body{margin:0;color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;
+  background:#15110e url(media/bg.jpg) 71% 30%/auto 117% no-repeat fixed;min-height:100vh;overflow-x:clip}
+body::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(90% 80% at 50% 50%,transparent 0,rgba(0,0,0,.28) 100%)}
+.sheet{position:relative;max-width:1180px;margin:90px auto 60px;padding:2.3rem 2.4rem 2.4rem;border-radius:38px;background:rgba(48,38,32,.22);
+  backdrop-filter:blur(22px) brightness(1.08) saturate(125%);-webkit-backdrop-filter:blur(22px) brightness(1.08) saturate(125%);
+  box-shadow:inset 0 0 0 1.5px var(--rim),inset 0 1px 0 rgba(255,255,255,.6),0 40px 90px -40px rgba(0,0,0,.65)}
+.panel{background:rgba(40,32,28,.16);border-radius:26px;padding:1.4rem 1.5rem;backdrop-filter:blur(14px) brightness(1.06);-webkit-backdrop-filter:blur(14px) brightness(1.06);
+  box-shadow:inset 0 0 0 1.5px var(--rim2),inset 0 1px 0 rgba(255,255,255,.5)}
+.grid{display:grid;gap:16px;margin-top:16px}.g58{grid-template-columns:5fr 8fr}.g76{grid-template-columns:7fr 6fr}.g67{grid-template-columns:6fr 7fr}.g2{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.g58,.g76,.g67,.g2{grid-template-columns:minmax(0,1fr)}.sheet{margin:16px 10px 40px;padding:1.2rem;border-radius:28px}}
+h1{font-size:3rem;font-weight:600;letter-spacing:-.03em;line-height:1;margin:0}
+.sub{color:var(--muted);margin:.55rem 0 0}
+h2{font-size:1.45rem;font-weight:600;letter-spacing:-.02em;margin:0 0 .4rem}
+h3{font-size:1.05rem;font-weight:600;margin:1rem 0 .3rem}
+.small{color:var(--faint);font-size:.84rem;line-height:1.5}
+.head{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap}
+/* view switch */
+.seg{display:inline-flex;flex-wrap:wrap;background:rgba(255,255,255,.08);border-radius:999px;padding:5px;gap:4px;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.36)}
+.seg a{color:var(--muted);text-decoration:none;padding:.45rem 1.1rem;border-radius:999px;font-size:.92rem;min-height:36px;display:grid;place-items:center}
+.seg a.on{background:rgba(255,255,255,.22);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.4)}
+.seg a:focus-visible,button:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* nav pill */
+.pill{position:absolute;left:-118px;top:300px;width:84px;padding:16px 0;border-radius:42px;display:flex;flex-direction:column;align-items:center;gap:14px;
+  background:rgba(255,255,255,.09);backdrop-filter:blur(18px) brightness(1.08);-webkit-backdrop-filter:blur(18px) brightness(1.08);box-shadow:inset 0 0 0 1.5px var(--rim),inset 0 1px 0 rgba(255,255,255,.6)}
+.pill a{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:rgba(255,255,255,.88)}
+.pill a:hover{background:rgba(255,255,255,.12)}
+.pill a.on{background:var(--accent);box-shadow:0 10px 24px -8px rgba(242,107,42,.7),inset 0 1px 0 rgba(255,255,255,.45)}
+.pill svg,.ring svg{width:24px;height:24px;stroke:#fff;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:1420px){.pill{display:none}}
+/* stats */
+.stats{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:1.6rem;padding:1.1rem 1.5rem}
+.stat{display:flex;align-items:center;gap:.9rem}
+.ring{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.8)}
+.stat small{display:block;color:var(--muted);font-size:.9rem}.stat b{font-size:1.3rem;font-weight:600}
+/* inputs */
+label{display:block;color:var(--muted);font-size:.88rem;margin:.9rem 0 .35rem}
+textarea,select{width:100%;background:rgba(255,255,255,.08);color:#fff;border:none;border-radius:16px;font:inherit;font-size:16px;line-height:1.5;padding:.75rem .9rem;
+  box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3),inset 0 1px 4px rgba(0,0,0,.25)}
+textarea{resize:vertical;min-height:150px}
+select option{background:#2a2320}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:none;border-radius:999px;padding:.6rem 1.2rem;font:600 1rem inherit;font-family:inherit;color:#fff;cursor:pointer;
+  background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+.btn:hover{background:rgba(255,255,255,.16)}
+.btn.primary{background:var(--accent);box-shadow:0 14px 30px -12px rgba(242,107,42,.75),inset 0 1px 0 rgba(255,255,255,.45)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.wide{width:100%;margin-top:1rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:.4rem}
+.chip{padding:.25rem .75rem;border-radius:999px;font-size:.85rem;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.chip.hot{background:rgba(242,107,42,.28);box-shadow:inset 0 0 0 1px rgba(242,107,42,.7)}
+button.chip{color:#fff;font:inherit;font-size:.9rem;border:none;cursor:pointer;min-height:36px;padding:.3rem .9rem}
+button.chip:hover,button.chip.on{background:rgba(255,255,255,.18)}
+/* verdict */
+.verdict{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1rem}
+.vlabel{color:var(--muted);font-size:.95rem}
+.vword{font-size:clamp(2.4rem,6vw,3.6rem);font-weight:600;letter-spacing:-.04em;line-height:1.05;transition:color .4s}
+.probs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:1.2rem}
+.prob{border-radius:20px;padding:1rem 1.1rem 1.1rem;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.32)}
+.prob .p{font-size:2.1rem;font-weight:600;letter-spacing:-.03em;line-height:1.1;font-variant-numeric:tabular-nums}
+.bar{height:8px;border-radius:99px;background:rgba(255,255,255,.14);margin:.7rem 0 .55rem;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+#ringArc{transition:stroke-dashoffset .7s cubic-bezier(.2,.8,.2,1),stroke .4s}
+.why p{color:rgba(255,255,255,.88);font-size:.98rem;margin:0 0 .9rem}
+.row{display:grid;grid-template-columns:minmax(110px,34%) 1fr;align-items:center;gap:14px;margin:.5rem 0;font-size:.93rem}
+.row .t{text-align:right;color:rgba(255,255,255,.88);overflow-wrap:anywhere}
+.track{position:relative;height:12px}.track .mid{position:absolute;left:35%;top:-5px;bottom:-5px;width:1px;background:rgba(255,255,255,.35)}
+.track i{position:absolute;top:0;height:12px;border-radius:99px}
+.legend{display:flex;justify-content:space-between;color:var(--faint);font-size:.78rem;margin-top:.5rem;padding-left:34%}
+/* tables, bars, heat */
+table{width:100%;border-collapse:collapse;font-size:.95rem}
+th{text-align:left;color:var(--muted);font-weight:500;padding:.5rem .6rem;border-bottom:1px solid rgba(255,255,255,.2)}
+td{padding:.6rem;border-bottom:1px solid rgba(255,255,255,.1)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tag{display:inline-block;padding:.15rem .6rem;border-radius:999px;font-size:.82rem;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.hbar{display:grid;grid-template-columns:minmax(90px,30%) 1fr;gap:10px;align-items:center;margin:7px 0;font-size:.9rem}
+.hbar .lab{text-align:right;color:rgba(255,255,255,.9)}
+.stack{display:flex;height:30px;border-radius:9px;overflow:hidden}
+.stack span{display:grid;place-items:center;font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden}
+.fill{height:22px;border-radius:7px;background:var(--accent);position:relative;min-width:2px;transition:width .6s}
+.fill b{position:absolute;left:calc(100% + 6px);top:1px;font-weight:500;font-size:.85rem;white-space:nowrap}
+.heat{display:grid;gap:3px;font-size:.78rem}
+.heat div{padding:6px 4px;text-align:center;border-radius:5px}
+.heat .rh{text-align:right;padding-right:8px;color:rgba(255,255,255,.9)}
+.heat .ch{color:var(--muted);font-size:.74rem;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+.fig{position:relative;height:300px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:.6rem}
+@media(max-width:600px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.probs{gap:8px}.prob{padding:.8rem}.prob .p{font-size:1.5rem}.row{grid-template-columns:110px 1fr}}
+.kpi{border-radius:18px;padding:.8rem 1rem;background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.28)}
+.kpi small{display:block;color:var(--muted);font-size:.8rem}.kpi b{font-size:1.5rem;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.airline{font-size:1.9rem;font-weight:600;letter-spacing:-.03em}
+.quote{border-left:2px solid var(--accent);padding:.2rem 0 .2rem .8rem;margin:.5rem 0;color:rgba(255,255,255,.88);font-size:.92rem;line-height:1.45}
+.tabs{display:flex;gap:6px;margin:1rem 0 .5rem}
+.cloud{width:100%;aspect-ratio:900/420;object-fit:contain}
+.leg{display:flex;gap:14px;flex-wrap:wrap;font-size:.82rem;color:var(--muted);margin:.4rem 0}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.drop{border:1.5px dashed rgba(255,255,255,.4);border-radius:18px;padding:1.1rem;background:rgba(255,255,255,.07);display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.drop.over{border-color:var(--accent);background:rgba(242,107,42,.12)}
+input[type=file]{color:var(--muted);font:inherit;max-width:100%}
+.err{color:#ffb3aa;margin-top:.6rem}
+.tbl{max-height:430px;overflow:auto;border-radius:14px}
+.tbl td{font-size:.88rem;vertical-align:top}
+.mini{display:inline-block;width:70px;height:6px;border-radius:99px;background:rgba(255,255,255,.15);vertical-align:middle;margin-right:6px;overflow:hidden}
+.mini i{display:block;height:100%;background:var(--accent)}
+#tip{position:fixed;pointer-events:none;z-index:50;background:#2a2320;color:#fff;font-size:.82rem;padding:6px 10px;border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.4);opacity:0;transition:opacity .15s;max-width:260px}
+.view{display:none}.view.on{display:block;animation:in .45s cubic-bezier(.2,.8,.2,1)}
+@keyframes in{from{opacity:0;transform:translateY(10px)}}
+@media(prefers-reduced-motion:reduce){.view.on{animation:none}*{transition:none!important}}
+.loading{color:var(--muted);padding:2rem 0}
+</style>
+</head>
+<body>
+<main class="sheet">
+  <nav class="pill" id="pill" aria-label="Views"></nav>
+  <div class="head">
+    <div><h1>Cabin Voice</h1><p class="sub">Read what passengers are telling your airline, one tweet at a time.</p></div>
+    <div class="seg" id="seg" role="tablist"></div>
+  </div>
+  <div class="panel stats">
+    <div class="stat"><div class="ring"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></div><div><small>Tweets learned from</small><b>14,405</b></div></div>
+    <div class="stat"><div class="ring"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div><div><small>Right on new tweets</small><b>80%</b></div></div>
+    <div class="stat"><div class="ring"><svg viewBox="0 0 24 24"><path d="M10.5 21l1.5-1.2V15l8 2.5v-2L12 11V5.5a1.5 1.5 0 0 0-3 0V11l-8 4.5v2L9 15v4.8L10.5 21z" transform="translate(1 -1)"/></svg></div><div><small>Airlines covered</small><b>6 U.S. carriers</b></div></div>
+  </div>
+  <div id="boot" class="loading">Loading the model in your browser…</div>
+
+  <!-- SCORE -->
+  <section class="view" id="v-score">
+    <div class="grid g58">
+      <div class="panel">
+        <h2>Passenger tweet</h2>
+        <div class="chips" id="examples"></div>
+        <label for="airline">Airline</label><select id="airline"></select>
+        <label for="tweet">Tweet</label><textarea id="tweet" maxlength="280" placeholder="Paste a tweet sent to the airline"></textarea>
+        <div class="small" id="chars" style="text-align:right"></div>
+        <button class="btn primary wide" id="analyze">Analyze tweet</button>
+        <p class="small" style="margin:.8rem 0 0">The model reads the words, punctuation and tone of the tweet. Trained on labeled tweets sent to six U.S. airlines. It runs entirely in your browser: nothing you type is sent anywhere.</p>
+      </div>
+      <div style="display:grid;gap:16px;align-content:start">
+        <div class="panel" id="result"></div>
+        <div class="panel why" id="why"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- BATCH -->
+  <section class="view" id="v-batch">
+    <div class="panel" style="margin-top:16px">
+      <h2>Score many tweets at once</h2>
+      <p class="small" style="margin:0 0 1rem">Upload a CSV with a <b>text</b> column (and an optional <b>airline</b> column). Every tweet gets a sentiment and a confidence, and you can download the result. Up to 2,000 tweets.</p>
+      <div class="drop" id="drop"><input type="file" id="file" accept=".csv,text/csv" aria-label="CSV file"><span class="small">or drop a CSV here</span>
+        <span style="flex:1"></span><button class="btn" id="useSample">Try with the sample</button><button class="btn" id="getSample">Download a sample CSV</button></div>
+      <div class="err" id="berr"></div>
+    </div>
+    <div class="grid g58" id="bout"></div>
+  </section>
+
+  <!-- BENCHMARK -->
+  <section class="view" id="v-benchmark">
+    <div class="grid g76">
+      <div class="panel"><h2>How passengers talk about each airline</h2><p class="small" style="margin:0">Share of tweets by sentiment, February 2015. Best net sentiment on top.</p><div class="leg" id="mixLeg"></div><div id="mix"></div></div>
+      <div class="panel"><h2>Scorecard</h2><p class="small" style="margin:0">Net sentiment = % positive minus % negative.</p><div class="scroll"><table id="score"></table></div></div>
+    </div>
+    <div class="grid g67">
+      <div class="panel"><h2>Complaints spike on disruption days</h2><p class="small" style="margin:0">Tweets per day (bars) and share that is negative (line). Feb 22-23 was a week of winter storms and mass cancellations.</p><div class="leg" id="dayLeg"></div><div class="fig" id="daily"><svg></svg></div></div>
+      <div class="panel"><h2>What the complaints are about</h2><p class="small" style="margin:0 0 .6rem">Share of each airline's negative tweets by reason (human labels).</p><div class="scroll"><div class="heat" id="reasons"></div></div></div>
+    </div>
+  </section>
+
+  <!-- COMPARE -->
+  <section class="view" id="v-compare">
+    <div class="panel grid g2" style="margin-top:16px">
+      <div><label for="ca" style="margin-top:0">First airline</label><select id="ca"></select></div>
+      <div><label for="cb" style="margin-top:0">Second airline</label><select id="cb"></select></div>
+    </div>
+    <div class="grid g2" id="cards"></div>
+    <div class="panel" style="margin-top:16px"><h2 id="crTitle"></h2><p class="small" style="margin:0">Share of each airline's negative tweets by reason.</p><div class="leg" id="crLeg"></div><div id="cr"></div></div>
+    <div class="panel" style="margin-top:16px"><h2>When are passengers angriest?</h2><p class="small" style="margin:0">% of tweets that are negative, by hour of the day (U.S. Pacific time, as in the data).</p><div class="leg" id="hrLeg"></div><div class="fig" id="hourly"><svg></svg></div></div>
+  </section>
+
+  <!-- TOPICS -->
+  <section class="view" id="v-topics">
+    <div class="panel" style="margin-top:16px"><h2>What are passengers complaining about?</h2><p class="small" style="margin:0">Seven themes found by NMF topic modeling on the text of negative tweets, without using the human labels. A new tweet can be routed to the right team even before anyone reads it.</p></div>
+    <div class="grid g67">
+      <div class="panel"><h2>Size of each theme</h2><p class="small" style="margin:0 0 .6rem">Number of negative tweets in each theme. Click a theme to look inside.</p><div id="tsize"></div></div>
+      <div class="panel"><h2>Which airline suffers most from each theme</h2><p class="small" style="margin:0 0 .6rem">Share of each airline's negative tweets.</p><div class="scroll"><div class="heat" id="theat"></div></div></div>
+    </div>
+    <div class="panel" style="margin-top:16px"><h2>Look inside a theme</h2><select id="tpick" aria-label="Theme"></select><div id="tin"></div></div>
+  </section>
+
+  <!-- MODEL -->
+  <section class="view" id="v-model">
+    <div class="panel" style="margin-top:16px" id="m0"></div>
+    <div class="grid g2">
+      <div class="panel"><h2>Which model won?</h2><p class="small" style="margin:0 0 .6rem">Macro F1 with 5-fold cross-validation. Dashed line = VADER with no training.</p><div id="mods"></div></div>
+      <div class="panel"><h2>Which text features worked best?</h2><p class="small" style="margin:0 0 .6rem">Same model (Logistic Regression), different features.</p><div id="feats"></div></div>
+    </div>
+    <div class="grid g67">
+      <div class="panel"><h2>Where does it get confused?</h2><p class="small" style="margin:0 0 .6rem">Test set: % of each true class (rows) predicted as each class (columns).</p><div class="heat" id="cm"></div><div class="chips" id="pcf" style="margin-top:.8rem"></div></div>
+      <div class="panel"><h2>Most influential words</h2><p class="small" style="margin:0">Logistic Regression coefficients used by this app.</p><div class="tabs" id="wtabs"></div><div id="words"></div></div>
+    </div>
+    <div class="panel why" style="margin-top:16px" id="m5"></div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script src="vader.js"></script>
+<script src="engine.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s), esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ORDER = ['negative','neutral','positive'], COL = {negative:'#FF6B5E',neutral:'#C9CED8',positive:'#5BD6A0',accent:'#F26B2A'};
+const AIRLINES = ['United','American','US Airways','Southwest','JetBlue','Virgin America'];
+const VIEWS = [['score','Score','<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>'],['batch','Batch','<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6M9.5 13.5 12 11l2.5 2.5"/>'],
+  ['benchmark','Benchmark','<path d="M5 20V10M12 20V4M19 20v-7"/>'],['compare','Compare','<path d="M7 7h13l-3-3M17 17H4l3 3"/>'],
+  ['topics','Topics','<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><circle cx="16.5" cy="16.5" r="3.5"/>'],
+  ['model','Model','<path d="M3 17l5-5 4 4 8-9"/><path d="M15 7h5v5"/>']];
+const EXAMPLES = {'Lost bag':['@united my bag is lost AGAIN and nobody at the desk will help!! 3 hours waiting','United'],
+  'Great crew':['@SouthwestAir thank you for the amazing crew today, best flight ever!','Southwest'],
+  'Quick question':['@JetBlue what time does the first flight to Boston leave tomorrow?','JetBlue'],
+  'Stuck on hold':['@AmericanAir been on hold for 2 hours to rebook my cancelled flight. Unacceptable.','American']};
+let E, D, built = {};
+const tip = $('#tip');
+document.addEventListener('mousemove', e => { const t = e.target.closest('[data-tip]'); if (!t) { tip.style.opacity = 0; return; }
+  tip.textContent = t.dataset.tip; tip.style.opacity = 1; tip.style.left = Math.min(innerWidth - 270, e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; });
+const pct = (v, d = 0) => v.toFixed(d) + '%';
+const heatCol = v => `rgba(242,107,42,${(0.06 + 0.94 * v).toFixed(3)})`;
+
+// ---------- nav
+$('#seg').innerHTML = VIEWS.map(([id, n]) => `<a href="#${id}" data-v="${id}" role="tab">${n}</a>`).join('');
+$('#pill').innerHTML = VIEWS.map(([id, n, ic]) => `<a href="#${id}" data-v="${id}" title="${n}" aria-label="${n}"><svg viewBox="0 0 24 24">${ic}</svg></a>`).join('');
+function route() {
+  if (!D) return;
+  const v = VIEWS.some(x => x[0] === location.hash.slice(1)) ? location.hash.slice(1) : 'score';
+  document.querySelectorAll('[data-v]').forEach(a => a.classList.toggle('on', a.dataset.v === v));
+  document.querySelectorAll('.view').forEach(s => s.classList.toggle('on', s.id === 'v-' + v));
+  if (!built[v]) { built[v] = 1; ({score: buildScore, batch: () => {}, benchmark: buildBench, compare: buildCompare, topics: buildTopics, model: buildModel})[v](); }
+  if (v === 'benchmark') drawDaily(); if (v === 'compare') drawHourly();
+}
+addEventListener('hashchange', route);
+
+// ---------- SCORE
+function buildScore() {
+  $('#examples').innerHTML = Object.keys(EXAMPLES).map(k => `<button class="chip" data-ex="${k}">${k}</button>`).join('');
+  $('#airline').innerHTML = AIRLINES.map(a => `<option>${a}</option>`).join('');
+  $('#examples').addEventListener('click', e => { const b = e.target.closest('[data-ex]'); if (!b) return; const [t, a] = EXAMPLES[b.dataset.ex];
+    $('#tweet').value = t; $('#airline').value = a; runScore(); });
+  let tm; $('#tweet').addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(runScore, 350); });
+  $('#airline').addEventListener('change', runScore); $('#analyze').addEventListener('click', runScore);
+  $('#tweet').value = EXAMPLES['Lost bag'][0]; $('#airline').value = 'United';
+  $('#result').innerHTML = `<div class="verdict"><div><div class="vlabel">This tweet reads as</div><div class="vword" id="vword"></div><div class="vlabel" id="vmeta" style="margin-top:.3rem"></div></div>
+    <svg width="128" height="128" viewBox="0 0 120 120" role="img" id="ring"><circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,.14)" stroke-width="10" fill="none"/>
+    <circle id="ringArc" cx="60" cy="60" r="50" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="314.2" stroke-dashoffset="314.2" transform="rotate(-90 60 60)"/>
+    <text id="ringTxt" x="60" y="62" text-anchor="middle" fill="#fff" font-size="27" font-weight="600" font-family="Inter,-apple-system"></text>
+    <text x="60" y="81" text-anchor="middle" fill="rgba(255,255,255,.7)" font-size="11" font-family="Inter,-apple-system">confidence</text></svg></div>
+    <div class="probs">${ORDER.map(c => `<div class="prob"><div class="p" id="p-${c}"></div><div class="bar"><i id="b-${c}" style="background:${COL[c]}"></i></div><span>${c[0].toUpperCase() + c.slice(1)}</span></div>`).join('')}</div>`;
+  runScore();
+}
+function runScore() {
+  const t = $('#tweet').value, a = $('#airline').value; $('#chars').textContent = t.length + ' / 280';
+  if (!t.trim()) { $('#vword').textContent = '—'; $('#vword').style.color = '#fff'; $('#vmeta').textContent = 'Paste a tweet to start';
+    $('#why').innerHTML = '<h2>Paste a tweet to start</h2><p class="small">Type or paste a tweet on the left, or pick an example, and the reading appears here.</p>'; return; }
+  const s = E.score(t, a, true), color = COL[s.label], cap = s.label[0].toUpperCase() + s.label.slice(1);
+  $('#vword').textContent = cap; $('#vword').style.color = color;
+  $('#vmeta').textContent = `${a}, ${t.trim().split(/\s+/).length} words`;
+  $('#ringArc').style.stroke = color; $('#ringArc').style.strokeDashoffset = (314.2 * (1 - s.conf)).toFixed(1);
+  $('#ringTxt').textContent = Math.round(s.conf * 100) + '%'; $('#ring').setAttribute('aria-label', 'Confidence ' + Math.round(s.conf * 100) + '%');
+  ORDER.forEach(c => { $('#p-' + c).textContent = Math.round(s.probs[c] * 100) + '%'; $('#b-' + c).style.width = (s.probs[c] * 100).toFixed(1) + '%'; });
+  const ex = s.why, push = ex.filter(r => r.value > 0).slice(0, 3).map(r => r.label), pull = ex.filter(r => r.value < 0).slice(0, 2).map(r => r.label);
+  let sentence = push.length ? `Mostly ${push.join(', ')}.` : 'Mostly the overall tone of the tweet.'; if (pull.length) sentence += ` Pulling the other way: ${pull.join(', ')}.`;
+  const top = Math.max(...ex.map(r => Math.abs(r.value)), 1e-9);
+  $('#why').innerHTML = `<h2>Why this answer</h2><p>${esc(sentence)}</p>` + ex.map(r => {
+    const bar = r.value > 0 ? `left:35%;width:${(r.value / top * 62).toFixed(1)}%;background:var(--accent)` : `left:${(35 - Math.abs(r.value) / top * 33).toFixed(1)}%;width:${(Math.abs(r.value) / top * 33).toFixed(1)}%;background:rgba(255,255,255,.75)`;
+    return `<div class="row"><span class="t">${esc(r.label)}</span><div class="track" data-tip="${esc(r.label)}: ${r.value > 0 ? '+' : ''}${r.value.toFixed(2)} log-odds"><span class="mid"></span><i style="${bar}"></i></div></div>`; }).join('') +
+    `<div class="legend"><span>Pulls away from ${s.label}</span><span>Pushes toward ${s.label}</span></div>`;
+}
+
+// ---------- BATCH
+function parseCSV(txt) {
+  const rows = []; let row = [], f = '', q = false;
+  for (let i = 0; i < txt.length; i++) { const c = txt[i];
+    if (q) { if (c === '"') { if (txt[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && txt[i + 1] === '\n') i++; row.push(f); rows.push(row); row = []; f = ''; } else f += c; }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  const head = rows.shift() || []; return { head, rows: rows.filter(r => r.some(x => x.trim())) };
+}
+const toCSV = (head, rows) => [head, ...rows].map(r => r.map(v => /[",\n\r]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',')).join('\n');
+async function save(filename, data) {
+  try { if (window.claude) { const dl = await claude.use('downloads'); if (dl) { await dl.save({ filename, data }); return; } } } catch (e) { }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: 'text/csv' })); a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+}
+const sampleCSV = () => toCSV(['airline', 'text'], D.sample.map(r => [r.airline, r.text]));
+$('#getSample').addEventListener('click', () => save('sample_tweets.csv', sampleCSV()));
+$('#useSample').addEventListener('click', () => runBatch(parseCSV(sampleCSV())));
+$('#file').addEventListener('change', e => { const f = e.target.files[0]; if (f) f.text().then(t => runBatch(parseCSV(t))); });
+const drop = $('#drop');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); }); drop.addEventListener('dragleave', () => drop.classList.remove('over'));
+drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) f.text().then(t => runBatch(parseCSV(t))); });
+function runBatch({ head, rows }) {
+  $('#berr').textContent = ''; const ti = head.findIndex(c => ['text', 'tweet', 'tweets'].includes(c.trim().toLowerCase()));
+  if (ti < 0) { $('#berr').textContent = 'The file needs a column called "text" (or "tweet") with the tweets. Rename the column and upload again.'; $('#bout').innerHTML = ''; return; }
+  const ai = head.findIndex(c => c.trim().toLowerCase() === 'airline');
+  rows = rows.filter(r => (r[ti] || '').trim()).slice(0, 2000);
+  const out = rows.map(r => { const a = ai >= 0 && AIRLINES.includes(r[ai]) ? r[ai] : 'Unknown', s = E.score(r[ti], a);
+    return { r, text: r[ti], airline: ai >= 0 ? r[ai] : '', label: s.label, conf: s.conf }; });
+  const share = Object.fromEntries(ORDER.map(c => [c, out.filter(o => o.label === c).length / Math.max(1, out.length)]));
+  const worst = out.filter(o => o.label === 'negative').sort((a, b) => b.conf - a.conf).slice(0, 3);
+  const sorted = out.slice().sort((a, b) => a.label.localeCompare(b.label) || b.conf - a.conf);
+  $('#bout').innerHTML = `<div class="panel"><h2>Summary</h2><p class="small" style="margin:0">${out.length.toLocaleString('en-US')} tweets scored</p>
+    <div class="probs">${ORDER.map(c => `<div class="prob"><div class="p">${Math.round(share[c] * 100)}%</div><div class="bar"><i style="width:${(share[c] * 100).toFixed(1)}%;background:${COL[c]}"></i></div><span>${c[0].toUpperCase() + c.slice(1)}</span></div>`).join('')}</div>
+    <button class="btn primary wide" id="dl">Download scored CSV</button>
+    ${worst.length ? `<h3>Most urgent complaints</h3>${worst.map(o => `<div class="quote">${esc(o.text)}</div>`).join('')}` : ''}</div>
+    <div class="panel"><h2>Every tweet</h2><p class="small" style="margin:0 0 .6rem">Sorted with the most confident complaints first.</p><div class="tbl"><table><thead><tr><th>Sentiment</th><th>Confidence</th>${ai >= 0 ? '<th>Airline</th>' : ''}<th>Text</th></tr></thead><tbody>
+    ${sorted.map(o => `<tr><td style="color:${COL[o.label]}">${o.label}</td><td class="num"><span class="mini"><i style="width:${(o.conf * 100).toFixed(0)}%"></i></span>${o.conf.toFixed(2)}</td>${ai >= 0 ? `<td>${esc(o.airline)}</td>` : ''}<td>${esc(o.text)}</td></tr>`).join('')}</tbody></table></div></div>`;
+  $('#dl').addEventListener('click', () => save('scored_tweets.csv', toCSV([...head, 'sentiment', 'confidence'], out.map(o => [...o.r, o.label, o.conf.toFixed(3)]))));
+}
+
+// ---------- BENCHMARK
+const legend = (el, items) => $(el).innerHTML = items.map(([n, c]) => `<span><i style="background:${c}"></i>${n}</span>`).join('');
+function buildBench() {
+  legend('#mixLeg', ORDER.map(c => [c[0].toUpperCase() + c.slice(1), COL[c]]));
+  $('#mix').innerHTML = D.score.map(s => `<div class="hbar"><span class="lab">${s.a}</span><div class="stack">${s.mix.map((v, i) => `<span data-tip="${s.a}: ${v.toFixed(1)}% ${ORDER[i]}" style="width:${v}%;background:${COL[ORDER[i]]};color:${i ? '#1b1512' : '#fff'}">${Math.round(v)}%</span>`).join('')}</div></div>`).join('');
+  $('#score').innerHTML = `<thead><tr><th>Airline</th><th class="num">Tweets</th><th class="num">Net</th><th>Top complaint</th></tr></thead><tbody>` +
+    D.score.map(s => `<tr><td>${s.a}</td><td class="num">${s.tweets.toLocaleString('en-US')}</td><td class="num" style="color:${s.net > -30 ? COL.positive : COL.negative}">${s.net > 0 ? '+' : ''}${Math.round(s.net)}</td><td><span class="tag">${esc(s.reason)}</span></td></tr>`).join('') + '</tbody>';
+  legend('#dayLeg', [...ORDER.map(c => [c[0].toUpperCase() + c.slice(1), COL[c]]), ['% negative', '#fff']]);
+  heat('#reasons', D.reasons.rows, D.order, (r, a) => D.reasons.cols[a][D.reasons.rows.indexOf(r)]);
+}
+function heat(el, rows, cols, val) {
+  const mx = Math.max(...rows.flatMap(r => cols.map(c => val(r, c))));
+  $(el).style.gridTemplateColumns = `minmax(120px,1.6fr) repeat(${cols.length},minmax(64px,1fr))`; $(el).style.minWidth = (130 + cols.length * 58) + 'px';
+  $(el).innerHTML = '<div></div>' + cols.map(c => `<div class="ch">${c}</div>`).join('') +
+    rows.map(r => `<div class="rh">${esc(r)}</div>` + cols.map(c => { const v = val(r, c); return `<div data-tip="${c}, ${esc(r)}: ${v.toFixed(1)}%" style="background:${heatCol(v / mx)}">${Math.round(v)}%</div>`; }).join('')).join('');
+}
+function drawDaily() {
+  const s = $('#daily svg'), W = s.clientWidth, H = s.clientHeight; if (!W) return;
+  const L = 44, R = 40, T = 10, B = 28, days = D.daily, n = days.length, mx = Math.max(...days.map(d => d.v.reduce((a, b) => a + b)));
+  const bw = (W - L - R) / n, y = v => T + (H - T - B) * (1 - v / mx), y2 = p => T + (H - T - B) * (1 - p / 100);
+  let g = ''; for (let v = 0; v <= mx; v += 500) { g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="rgba(255,255,255,.7)">${v.toLocaleString('en-US')}</text>`; }
+  [0, 50, 100].forEach(p => g += `<text x="${W - R + 6}" y="${y2(p) + 4}" font-size="11" fill="rgba(255,255,255,.7)">${p}%</text>`);
+  const pts = [];
+  days.forEach((d, i) => { let acc = 0; const x = L + i * bw + bw * .18, w = bw * .64, tot = d.v.reduce((a, b) => a + b);
+    d.v.forEach((v, k) => { g += `<rect x="${x}" y="${y(acc + v)}" width="${w}" height="${y(acc) - y(acc + v)}" fill="${COL[ORDER[k]]}" data-tip="${d.d}: ${v.toLocaleString('en-US')} ${ORDER[k]}"/>`; acc += v; });
+    const p = d.v[0] / tot * 100; pts.push([x + w / 2, y2(p), p, d.d]);
+    if (W > 520 || i % 2 === 0) g += `<text x="${x + w / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="rgba(255,255,255,.75)">${d.d.slice(5).replace('-', '/')}</text>`; });
+  g += `<polyline points="${pts.map(p => p[0] + ',' + p[1]).join(' ')}" fill="none" stroke="#fff" stroke-width="2.5"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="4.5" fill="#fff" data-tip="${p[3]}: ${p[2].toFixed(1)}% negative"/>`).join('');
+  s.innerHTML = g;
+}
+
+// ---------- COMPARE
+function buildCompare() {
+  ['#ca', '#cb'].forEach((id, i) => { $(id).innerHTML = AIRLINES.map(a => `<option>${a}</option>`).join(''); $(id).value = AIRLINES[i ? 4 : 0]; $(id).addEventListener('change', renderCompare); });
+  renderCompare();
+}
+function renderCompare() {
+  const a = $('#ca').value, b = $('#cb').value;
+  $('#cards').innerHTML = [a, b].map((n, i) => { const c = D.compare[n], net = c.pos - c.neg, f = n.replace(' ', '_');
+    return `<div class="panel"><div class="airline">${n}</div><div class="kpis"><div class="kpi"><small>Tweets</small><b>${c.n.toLocaleString('en-US')}</b></div>
+    <div class="kpi"><small>Negative</small><b style="color:${COL.negative}">${Math.round(c.neg)}%</b></div><div class="kpi"><small>Positive</small><b style="color:${COL.positive}">${Math.round(c.pos)}%</b></div>
+    <div class="kpi"><small>Net</small><b>${net > 0 ? '+' : ''}${Math.round(net)}</b></div></div>
+    <h3>Most common words in complaints</h3><div class="chips">${c.top.map(w => `<span class="chip">${esc(w)}</span>`).join('')}</div>
+    <h3>Words that set ${n} apart</h3><div class="small">Used much more by ${n} passengers than by the other airlines'.</div><div class="chips">${c.distinct.map(w => `<span class="chip hot">${esc(w)}</span>`).join('')}</div>
+    <div class="tabs"><button class="chip on" data-cl="${i}" data-s="negative">Complaints word cloud</button><button class="chip" data-cl="${i}" data-s="positive">Praise word cloud</button></div>
+    <img class="cloud" id="cl${i}" data-f="${f}" src="clouds/${f}_negative.png" alt="Word cloud of ${n} complaints"></div>`; }).join('');
+  $('#cards').onclick = e => { const t = e.target.closest('[data-cl]'); if (!t) return; const img = $('#cl' + t.dataset.cl);
+    img.src = `clouds/${img.dataset.f}_${t.dataset.s}.png`; img.alt = `Word cloud of ${t.dataset.s === 'negative' ? 'complaints' : 'praise'}`;
+    t.parentNode.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === t)); };
+  $('#crTitle').textContent = `${a} vs ${b}: what passengers complain about`;
+  legend('#crLeg', [[a, COL.accent], [b, '#E9E4DC']]);
+  const R = D.reasons, rows = R.rows.map((r, k) => [r, R.cols[a][k], R.cols[b][k]]).sort((x, y) => Math.max(y[1], y[2]) - Math.max(x[1], x[2])), mx = Math.max(...rows.map(r => Math.max(r[1], r[2])));
+  $('#cr').innerHTML = rows.map(([r, va, vb]) => `<div class="hbar" style="margin:10px 0"><span class="lab">${esc(r)}</span><div>
+    <div class="fill" style="width:${va / mx * 85}%;height:12px;margin-bottom:3px" data-tip="${a}, ${esc(r)}: ${va.toFixed(1)}%"><b style="top:-3px;font-size:.78rem">${Math.round(va)}%</b></div>
+    <div class="fill" style="width:${vb / mx * 85}%;height:12px;background:#E9E4DC" data-tip="${b}, ${esc(r)}: ${vb.toFixed(1)}%"><b style="top:-3px;font-size:.78rem">${Math.round(vb)}%</b></div></div></div>`).join('');
+  legend('#hrLeg', [[a, COL.accent], [b, '#E9E4DC']]); drawHourly();
+}
+function drawHourly() {
+  const s = $('#hourly svg'); if (!s || !s.clientWidth || !$('#ca').value) return; const W = s.clientWidth, H = s.clientHeight, L = 44, R = 14, T = 10, B = 40;
+  const ser = [[$('#ca').value, COL.accent], [$('#cb').value, '#E9E4DC']], all = ser.flatMap(([n]) => D.compare[n].hourly.map(h => h[1]));
+  const lo = Math.max(0, Math.floor(Math.min(...all) / 10) * 10), hi = Math.min(100, Math.ceil(Math.max(...all) / 10) * 10);
+  const x = h => L + (W - L - R) * h / 23, y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo || 1));
+  let g = ''; for (let v = lo; v <= hi; v += 10) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(255,255,255,.08)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="rgba(255,255,255,.7)">${v}%</text>`;
+  for (let h = 0; h <= 22; h += W > 520 ? 2 : 4) g += `<text x="${x(h)}" y="${H - 22}" text-anchor="middle" font-size="11" fill="rgba(255,255,255,.75)">${h}</text>`;
+  g += `<text x="${(L + W - R) / 2}" y="${H - 4}" text-anchor="middle" font-size="11" fill="rgba(255,255,255,.6)">hour of the day (Pacific time)</text>`;
+  ser.forEach(([n, c]) => { const pts = D.compare[n].hourly; g += `<polyline points="${pts.map(p => x(p[0]) + ',' + y(p[1])).join(' ')}" fill="none" stroke="${c}" stroke-width="3" stroke-linejoin="round"/>` +
+    pts.map(p => `<circle cx="${x(p[0])}" cy="${y(p[1])}" r="4" fill="${c}" data-tip="${n}, ${p[0]}:00 → ${Math.round(p[1])}% negative"/>`).join(''); });
+  s.innerHTML = g;
+}
+
+// ---------- TOPICS
+function buildTopics() {
+  const T = D.topics, mx = T[0].size;
+  $('#tsize').innerHTML = T.map(t => `<div class="hbar" style="cursor:pointer" data-t="${t.k}"><span class="lab">${t.name}</span><div><div class="fill" style="width:${t.size / mx * 80}%" data-tip="${t.name}: ${t.size.toLocaleString('en-US')} tweets"><b>${t.size.toLocaleString('en-US')}</b></div></div></div>`).join('');
+  heat('#theat', T.map(t => t.name), D.order, (r, a) => T.find(t => t.name === r).byAirline[a]);
+  $('#tpick').innerHTML = T.map(t => `<option value="${t.k}">${t.name}</option>`).join('');
+  $('#tpick').addEventListener('change', renderTopic);
+  $('#tsize').addEventListener('click', e => { const r = e.target.closest('[data-t]'); if (!r) return; $('#tpick').value = r.dataset.t; renderTopic(); $('#tpick').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  renderTopic();
+}
+let shuffle = 0;
+function renderTopic() {
+  const t = D.topics.find(x => x.k == $('#tpick').value), ex = t.examples, show = [0, 1, 2, 3].map(i => ex[(i + shuffle * 4) % ex.length]);
+  $('#tin').innerHTML = `<div class="small" style="margin-top:.9rem">Top words the model found for this theme</div><div class="chips">${t.words.map(w => `<span class="chip hot">${esc(w)}</span>`).join('')}</div>
+    <div class="small" style="margin-top:.9rem">How humans labeled these tweets</div><div class="chips">${t.reasons.map(([r, p]) => `<span class="chip">${esc(r)}: ${Math.round(p * 100)}%</span>`).join('')}</div>
+    <div class="small" style="margin-top:.9rem;display:flex;justify-content:space-between;align-items:center">Real tweets in this theme <button class="btn" id="more" style="min-height:36px;padding:.3rem .9rem;font-size:.85rem">Show other tweets</button></div>
+    ${show.map(q => `<div class="quote">${esc(q)}</div>`).join('')}`;
+  $('#more').addEventListener('click', () => { shuffle++; renderTopic(); });
+}
+
+// ---------- MODEL
+function buildModel() {
+  const R = D.results, t = R.test;
+  $('#m0').innerHTML = `<h2>How good is the model?</h2><p class="small" style="margin:0">${esc(R.source)}. Scores of the notebook's final model (tuned Linear SVM on TF-IDF + VADER + meta + BERT).</p>
+    <div class="kpis" style="margin-top:1rem"><div class="kpi"><small>Accuracy on new tweets</small><b>${(t.accuracy * 100).toFixed(1)}%</b></div><div class="kpi"><small>Macro F1 (main metric)</small><b>${t.macro_f1.toFixed(3)}</b></div>
+    <div class="kpi"><small>Ready-made dictionary (VADER)</small><b>${t.vader_macro_f1.toFixed(3)}</b></div><div class="kpi"><small>Gain over VADER</small><b style="color:${COL.positive}">+${(t.macro_f1 - t.vader_macro_f1).toFixed(2)}</b></div></div>`;
+  const bars = (el, data, ref) => { const lo = .4, hi = .84, sc = v => (v - lo) / (hi - lo) * 100, top = Math.max(...data.map(d => d[1]));
+    $(el).innerHTML = `<div style="position:relative">${ref ? `<div style="position:absolute;top:0;bottom:0;left:calc(30% + 10px + (70% - 10px) * ${sc(ref) * .82 / 100});border-left:2px dashed rgba(255,255,255,.6)" data-tip="VADER: ${ref.toFixed(3)}"></div>` : ''}` +
+      data.map(([n, v, sd]) => `<div class="hbar"><span class="lab">${esc(n)}</span><div style="position:relative"><div class="fill" style="width:${sc(v) * .82}%;background:${v === top ? COL.accent : 'rgba(255,255,255,.55)'}" data-tip="${esc(n)}: ${v.toFixed(4)}${sd ? ' ± ' + sd.toFixed(4) : ''}"><b>${v.toFixed(3)}</b></div></div></div>`).join('') + '</div>'; };
+  bars('#mods', Object.entries(R.models).map(([n, [v, sd]]) => [n, v, sd]).sort((a, b) => b[1] - a[1]), R.vader_cv);
+  bars('#feats', Object.entries(R.feature_sets).sort((a, b) => b[1] - a[1]));
+  const cm = t.confusion, cap = c => c[0].toUpperCase() + c.slice(1);
+  $('#cm').style.gridTemplateColumns = '90px repeat(3,minmax(0,1fr))';
+  $('#cm').innerHTML = '<div class="ch" style="text-align:right">true ↓ / predicted →</div>' + ORDER.map(c => `<div class="ch">${cap(c)}</div>`).join('') + cm.map((row, i) => { const tot = row.reduce((a, b) => a + b);
+    return `<div class="rh">${cap(ORDER[i])}</div>` + row.map((n, j) => `<div style="background:${heatCol(n / tot)};padding:16px 4px;font-size:.95rem" data-tip="true ${ORDER[i]} → predicted ${ORDER[j]}: ${(n / tot * 100).toFixed(1)}%"><b>${Math.round(n / tot * 100)}%</b><br><span class="small">(${n.toLocaleString('en-US')})</span></div>`).join(''); }).join('');
+  $('#pcf').innerHTML = ORDER.map(c => `<span class="chip">${cap(c)} F1 ${t.per_class[c][2].toFixed(2)}</span>`).join('');
+  $('#wtabs').innerHTML = ORDER.map((c, i) => `<button class="chip${i ? '' : ' on'}" data-w="${c}">${cap(c)}</button>`).join('');
+  const words = c => { const w = E.topWords(c, 12), mx = w[0][1];
+    $('#words').innerHTML = w.map(([n, v]) => `<div class="hbar"><span class="lab">${esc(n)}</span><div><div class="fill" style="width:${v / mx * 80}%;background:${COL[c]}" data-tip="${esc(n)}: ${v.toFixed(2)}"><b>${v.toFixed(2)}</b></div></div></div>`).join(''); };
+  $('#wtabs').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; $('#wtabs').querySelectorAll('.chip').forEach(x => x.classList.toggle('on', x === b)); words(b.dataset.w); });
+  words('negative');
+  const lc = R.labeler_confidence;
+  $('#m5').innerHTML = `<h2>Good to know</h2>
+    <p><b>Errors happen where humans disagree too.</b> The model is right on ${Math.round(lc['0.9-1.0'][0] * 100)}% of tweets where every labeler agreed, but only ${Math.round(lc['0.5-0.7'][0] * 100)}% where they disagreed. Sarcasm and mixed tweets are hard for people and machines.</p>
+    <p><b>Which model runs here.</b> The scores above are the notebook's best model, the tuned Linear SVM that also reads BERT sentence embeddings (test macro F1 ${t.macro_f1.toFixed(3)}). This app runs a lighter model without BERT, the tuned Logistic Regression on words, tone and punctuation (test accuracy 80.2%, test macro F1 ${R.app_model_test.macro_f1.toFixed(3)}). It is less accurate, mostly on neutral tweets, but it answers instantly, gives a probability for each class and its word weights can be explained. After testing, it was retrained on all 14,405 labeled tweets.</p>
+    <p><b>Runs in your browser.</b> This HTML version carries the same trained model (16,356 words and phrases, the same cleaning and VADER tone scores) as JavaScript. On 3,000 tweets it gives the same answer as the original Python app on 2,999.</p>
+    <p><b>Data.</b> 14,405 tweets sent to six U.S. airlines in February 2015 (Kaggle, Twitter US Airline Sentiment). Tweets labeled "Delta" were actually sent to JetBlue and were corrected. One stormy week of 2015 data: new slang or events may be read less well.</p>
+    <p class="small">DATA-549 Natural Language Processing, Grand View University · Guilherme Domdei Goedert, Jeni Lopez, Ethan Schultz. App code and styling written with help from an AI assistant (Claude, by Anthropic), cited per the course AI policy.</p>`;
+}
+
+let rt; const ro = new ResizeObserver(() => { clearTimeout(rt); rt = setTimeout(() => { if (D) { drawDaily(); drawHourly(); } }, 80); }); ro.observe(document.body);
+
+// ---------- boot
+Promise.all([fetch('model.json').then(r => r.json()), fetch('appdata.json').then(r => r.json())]).then(([M, data]) => {
+  const V = window.SentimentIntensityAnalyzer; E = CabinEngine(M, t => V.polarity_scores(t)); D = data;
+  $('#boot').remove(); route();
+}).catch(err => { $('#boot').textContent = 'Could not load the model files. Open this page from a web server (not as a local file). ' + err; });
+}
+</script>
+</body>
+</html>
